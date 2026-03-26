@@ -43,8 +43,7 @@ def main() -> int:
         "iso",
         nargs="?",
         default="FRA",
-    
-        help="3-letter ISO country code, for example PRT or USA. Default: PRT.",
+        help="3-letter ISO country code, for example PRT or USA. Default: FRA.",
     )
     parser.add_argument(
         "--year",

@@ -1,174 +1,144 @@
 # Security Implementation
 
-This document outlines the security hardening measures implemented in the Big Mac Index API.
+This document summarizes the current security measures in the Big Mac Index API and notes where the current implementation is intentionally simple.
 
 ## Security Features
 
-### 1. **Input Validation** ✅
-- **ISO Code Validation**: Ensures country codes are exactly 3 alphabetic characters
-- **Search Term Sanitization**: Regex validation blocks injection attacks, max 50 characters
-- **Window Parameter Bounds**: Trend window limited to 1-20 to prevent resource exhaustion
-- **Protection Against**: SQL injection, command injection, buffer overflow attacks
+### 1. Input validation
 
-### 2. **Rate Limiting** ✅
-- **Global Limit**: 100 requests/minute default
-- **Endpoint-Specific Limits**:
-  - `/reload`: 2 requests/minute (admin operation)
-  - `/country/{iso}`: 30 requests/minute
-  - `/history/{iso}`: 20 requests/minute
-  - `/search`: 20 requests/minute
-  - Root `/`: 10 requests/minute
-- **429 Status Code**: Returns "Too many requests" when exceeded
-- **Protection Against**: DDoS attacks, brute force, resource exhaustion
+- ISO codes must be exactly 3 alphabetic characters
+- Search terms are length-limited and regex-validated
+- Trend window values are restricted to a safe range
+- Errors are returned with sanitized client-facing messages
 
-### 3. **CORS (Cross-Origin Resource Sharing)** ✅
-- **Allowed Origins**: `http://localhost:3000`, `http://127.0.0.1:3000` only
-- **Allowed Methods**: GET only (read-only API)
-- **Credentials**: Disabled (prevents cookie/auth token leaks)
-- **Protection Against**: Unauthorized cross-origin requests, CSRF attacks
+### 2. Rate limiting
 
-### 4. **Security Headers** ✅
+- Global default: `100/minute`
+- Endpoint-specific limits include:
+  - `/`: `10/minute`
+  - `/country/{iso}`: `30/minute`
+  - `/history/{iso}`: `20/minute`
+  - `/search`: `20/minute`
+  - `/reload`: `2/minute`
+
+### 3. CORS
+
+- Current allowed origins:
+  - `http://localhost:3000`
+  - `http://127.0.0.1:3000`
+- Methods are limited to `GET`
+- Credentials are disabled
+
+This is suitable for local development, but a deployed frontend would need its production origin added explicitly.
+
+### 4. Security headers
+
+The API adds these response headers:
+
+```text
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+X-XSS-Protection: 1; mode=block
+Strict-Transport-Security: max-age=31536000
 ```
-X-Content-Type-Options: nosniff          # Prevents MIME sniffing attacks
-X-Frame-Options: DENY                    # Prevents clickjacking
-X-XSS-Protection: 1; mode=block         # XSS attack prevention
-Strict-Transport-Security: max-age=...   # Forces HTTPS
+
+### 5. Trusted hosts
+
+The current code uses:
+
+```python
+allowed_hosts=["*"]
 ```
-- **Protection Against**: XSS, Clickjacking, MIME sniffing
 
-### 5. **Trusted Hosts Middleware** ✅
-- **Allowed Hosts**: `127.0.0.1`, `localhost` only
-- **Protection Against**: Host header injection attacks
+That means host headers are not currently restricted. For a stricter deployment, this should be changed to explicit domains such as:
 
-### 6. **Thread Safety** ✅
-- **Global Data Lock**: `threading.Lock()` protects dataframe access
-- **Prevents**: Race conditions, data corruption in concurrent requests
-- **Safe for**: Multi-worker deployments (Uvicorn workers, etc.)
+```python
+allowed_hosts=["bigmac-api.onrender.com", "yourdomain.com"]
+```
 
-### 7. **Error Handling & Logging** ✅
-- **Sanitized Errors**: No internal stack traces exposed to client
-- **Security Logging**: All requests logged with:
-  - Timestamp
-  - Client IP address
-  - Endpoint accessed
-  - Success/failure status
-- **Error Classification**: Different logging for security events
-- **Protection Against**: Information disclosure, undetected attacks
+### 6. Thread safety
 
-### 8. **Data Validation** ✅
-- **Type Safety**: FastAPI's Pydantic handles type validation
-- **Range Checks**: Window parameter (1-20), search term length (1-50)
-- **Whitelist Patterns**: Regex allows only safe characters
-- **Protection Against**: Type confusion attacks, buffer overflows
+- A global `threading.Lock()` protects dataframe access
+- This reduces the risk of concurrent mutation issues during reads and reloads
 
-### 9. **Localhost-Only Binding** ✅
-- **Host**: `127.0.0.1` (not `0.0.0.0`)
-- **Port**: 8000 (local development)
-- **Protection Against**: Accidental public exposure
+### 7. Logging and error handling
 
-### 10. **Dependency Security** ✅
-- **Regular Updates**: Requirements use tested stable versions
-- **Key Packages**:
-  - `fastapi`: Web framework with built-in security
-  - `slowapi`: Rate limiting
-  - `uvicorn`: ASGI server with security defaults
-  - `pandas`: Data processing with no known critical vulnerabilities
+- Request handling and failures are logged
+- Internal stack traces are not intentionally exposed to API clients
+- Security-relevant events such as rate-limit hits are logged
 
-## Compliance & Standards
+## Current Deployment Notes
 
-- ✅ **OWASP Top 10**: Protections against injection, broken auth, XSS, CSRF, using components with known vulns
-- ✅ **NIST Guidelines**: Input validation, output encoding, secure defaults
-- ✅ **API Security Best Practices**: Rate limiting, authentication-ready, error handling
+This project now has both:
+- local development usage
+- a hosted deployment at `https://bigmac-api.onrender.com`
 
-## For Production Deployment
+Important implications:
+- The hosted deployment is publicly reachable through its Render URL
+- The hosted deployment depends on Render availability
+- If the hosted service is sleeping, restarting, or unavailable, the public API may be slow or temporarily fail
+- A local server can still be run independently
 
-When deploying to production:
+## Recommended Improvements For Production
 
-1. **Enable HTTPS**
-   ```bash
-   # Use a reverse proxy like Nginx with SSL certificates
-   # Or use Hypercorn with SSL
-   hypercorn app.main:app --certfile=cert.pem --keyfile=key.pem
-   ```
+### 1. Restrict trusted hosts
 
-2. **Expand Allowed Origins**
-   Update `CORSMiddleware` with your frontend domains:
-   ```python
-   allow_origins=["https://yourdomain.com", "https://app.yourdomain.com"]
-   ```
+Replace the permissive trusted-host configuration with explicit domains.
 
-3. **Add Authentication**
-   ```python
-   from fastapi.security import HTTPBearer
-   security = HTTPBearer()
-   
-   @app.get("/protected")
-   async def protected(credentials: HTTPAuthCredentials = Depends(security)):
-       # Validate token here
-       pass
-   ```
+### 2. Expand CORS carefully
 
-4. **Increase Rate Limits** (if needed)
-   Adjust based on expected legitimate traffic
+If you add a frontend, whitelist only the real frontend origins instead of using broad wildcards.
 
-5. **Monitor Logs**
-   - Set up centralized logging (ELK, CloudWatch, etc.)
-   - Alert on repeated failed requests, injection attempts
-   - Track 429 (rate limit) responses for DDoS signs
+### 3. Protect operational endpoints
 
-6. **Environment Variables**
-   ```bash
-   # Move sensitive config to environment variables
-   ALLOWED_HOSTS=yourdomain.com
-   ALLOWED_ORIGINS=https://yourdomain.com
-   RATE_LIMIT=1000/minute
-   ```
+The `/reload` endpoint is rate-limited, but it is still publicly callable. If this app remains deployed publicly, consider restricting or removing that endpoint.
 
-7. **Regular Security Updates**
-   ```bash
-   pip install --upgrade fastapi uvicorn slowapi pandas numpy
-   ```
+### 4. Move configurable values to environment variables
 
-## Testing Security
+Good candidates include:
+- allowed hosts
+- allowed origins
+- rate-limit settings
+- log level
 
-To test security measures locally:
+### 5. Review logging hygiene
+
+Avoid logging anything sensitive if authentication or user-submitted secrets are ever added later.
+
+## Local Security Testing
+
+Examples:
 
 ```bash
-# Test rate limiting (should get 429 after ~30 requests)
+# Rate limiting
 for i in {1..50}; do curl http://127.0.0.1:8000/country/USA; done
 
-# Test input validation (should get 400 error)
+# Invalid ISO
 curl "http://127.0.0.1:8000/country/INVALID"
+
+# Invalid search input
 curl "http://127.0.0.1:8000/search?term=../../etc/passwd"
 
-# Test CORS (should be rejected from different origins)
+# CORS behavior
 curl -H "Origin: http://evil.com" http://127.0.0.1:8000/
+```
 
-# Test trusted hosts (should work only from localhost)
+If you later lock down trusted hosts, you can also test host-header rejection:
+
+```bash
 curl -H "Host: evil.com" http://127.0.0.1:8000/
-```
-
-## Logging
-
-All security events are logged to stdout. Example:
-```
-2026-03-25 10:15:32 - app.main - INFO - Country data retrieved: USA from 127.0.0.1
-2026-03-25 10:15:35 - app.main - WARNING - Rate limit exceeded from 192.168.1.100
-2026-03-25 10:15:38 - app.main - ERROR - Unexpected error retrieving country data: ValueError
 ```
 
 ## Vulnerability Disclosure
 
-If you discover a security vulnerability in this API:
+If you discover a security issue:
 
-1. **DO NOT** open a public GitHub issue
-2. **DO** email security details to: `antoi@example.com`
-3. Allow 7-14 days for a response and patch
-4. Coordinated disclosure appreciated
+1. Do not open a public issue with exploit details.
+2. Report it privately to the project owner.
+3. Coordinate disclosure after a fix is available.
 
 ## References
 
 - [OWASP API Security Top 10](https://owasp.org/www-project-api-security/)
 - [FastAPI Security](https://fastapi.tiangolo.com/tutorial/security/)
 - [NIST Cybersecurity Framework](https://www.nist.gov/cyberframework)
-- [CWE Top 25](https://cwe.mitre.org/top25/)

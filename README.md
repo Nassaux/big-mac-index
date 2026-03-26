@@ -1,193 +1,174 @@
 # Big Mac Index API
 
-A simple, beginner-friendly FastAPI application that serves and analyzes Big Mac price data from a CSV file.
+A beginner-friendly FastAPI project that serves and analyzes Big Mac price data from a CSV file.
 
 ## Project Overview
 
-This API allows you to:
-- Fetch the latest Big Mac price for any country
+This API lets you:
+- Fetch the latest Big Mac price for a country
 - View historical price data
-- Get analyzed insights including price trends and economic ratios
-- Understand how Big Mac prices change over time
+- Get simple insights and trends
+- Compare countries
+- Search countries and currencies
 
 ## Project Structure
 
-```
+```text
 Big Mac API/
-├── app/
-│   ├── main.py           # Main FastAPI application with endpoints
-│   ├── data_loader.py    # CSV loading and preprocessing
-│   └── transform.py      # Data transformations and derived metrics
-├── data/
-│   └── big mac prices 2025.csv  # Big Mac Index data
-├── requirements.txt      # Python dependencies
-└── README.md            # This file
+|-- app/
+|   |-- main.py
+|   |-- data_loader.py
+|   `-- transform.py
+|-- data/
+|   `-- big mac prices 2025.csv
+|-- requirements.txt
+|-- runtime.txt
+|-- SECURITY.md
+|-- test_api.py
+`-- README.md
 ```
 
-## Installation
+## Hosted API
 
-### 1. Clone/Download the Project
+The deployed API is available at:
 
-Navigate to the project directory:
+`https://bigmac-api.onrender.com`
+
+Useful hosted links:
+- Root: `https://bigmac-api.onrender.com/`
+- Swagger UI: `https://bigmac-api.onrender.com/docs`
+- ReDoc: `https://bigmac-api.onrender.com/redoc`
+
+Important:
+- The hosted URL only works when the Render service is running and reachable.
+- If the hosted service is sleeping, restarting, or Render is unavailable, the URL may be slow or temporarily fail.
+- Your local server still works independently of that hosted deployment.
+
+## Local Setup
+
+### 1. Create a virtual environment
+
 ```bash
-cd "path/to/Big Mac API"
+python -m venv .venv
 ```
 
-### 2. Create a Virtual Environment (Recommended)
+### 2. Activate it
 
 ```bash
-# On Windows
-python -m venv venv
-venv\Scripts\activate
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
 
-# On macOS/Linux
-python3 -m venv venv
-source venv/bin/activate
+# macOS/Linux
+source .venv/bin/activate
 ```
 
-### 3. Install Dependencies
+### 3. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Running the API
+## Running Locally
 
-### Start the Server
+Start the API from the project root:
 
 ```bash
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload --port 8001
 ```
 
-The server will start at: **http://127.0.0.1:8000**
+Why this command:
+- `app.main:app` runs the package correctly
+- running `python app/main.py` can fail because of relative imports
+- port `8001` avoids conflicts if `8000` is already in use
 
-The `--reload` flag enables auto-reload when you modify code (useful for development).
+Local URLs:
+- Root: `http://127.0.0.1:8001/`
+- Swagger UI: `http://127.0.0.1:8001/docs`
+- ReDoc: `http://127.0.0.1:8001/redoc`
 
-### Stop the Server
+## Simple API Test Script
 
-Press `Ctrl+C` in the terminal.
+The repo includes a small helper script for checking one country against the deployed API by default.
 
-## API Documentation
+Default test:
 
-### Interactive Docs
+```bash
+python test_api.py
+```
 
-Once the server is running, visit:
-- **Swagger UI**: http://127.0.0.1:8000/docs
-- **ReDoc**: http://127.0.0.1:8000/redoc
+That defaults to:
+- country: `FRA`
+- year: `2024`
+- base URL: `https://bigmac-api.onrender.com`
 
-You can test all endpoints directly from these pages.
+Examples:
+
+```bash
+python test_api.py PRT --year 2024
+python test_api.py ESP --date 2024-07-01
+python test_api.py USA
+python test_api.py PRT --year 2024 --base-url http://127.0.0.1:8001
+```
 
 ## Available Endpoints
 
-### 1. Welcome / Root
-```
-GET /
-```
-Returns API information and available endpoints.
+### `GET /`
 
-**Example:**
+Returns basic API information and the available endpoint paths.
+
+Example:
+
 ```bash
-curl http://127.0.0.1:8000/
+curl https://bigmac-api.onrender.com/
 ```
 
-**Response:**
-```json
-{
-  "message": "Welcome to the Big Mac Index API!",
-  "description": "Get Big Mac price data and insights for different countries",
-  "endpoints": {
-    "country": "/country/{iso} - Latest data for a country",
-    "history": "/history/{iso} - Full history for a country",
-    "insight": "/insight/{iso} - Analysis and insights for a country"
-  }
-}
-```
+### `GET /country/{iso}`
 
----
+Returns the latest available row for a country.
 
-### 2. Get Latest Price by Country
-```
-GET /country/{iso}
-```
-Returns the most recent Big Mac price and exchange data for a country.
+Example:
 
-**Parameters:**
-- `iso` (path): 3-letter ISO country code (e.g., `USA`, `CHE`, `NOR`)
-
-**Example:**
 ```bash
-curl http://127.0.0.1:8000/country/USA
+curl https://bigmac-api.onrender.com/country/USA
 ```
 
-**Response:**
+Example response:
+
 ```json
 {
   "country": "United States",
   "iso_a3": "USA",
   "currency_code": "USD",
   "date": "2024-07-01",
-  "local_price": 5.15,
-  "dollar_price": 5.15,
+  "local_price": 5.69,
+  "dollar_price": 5.69,
   "dollar_ex": 1.0,
-  "GDP_dollar": 76398.456
+  "GDP_dollar": 77979.858
 }
 ```
 
----
+### `GET /history/{iso}`
 
-### 3. Get Historical Data
-```
-GET /history/{iso}
-```
-Returns all historical Big Mac prices for a country with derived metrics.
+Returns all historical rows for a country, plus derived metrics.
 
-**Parameters:**
-- `iso` (path): 3-letter ISO country code
+Example:
 
-**Example:**
 ```bash
-curl http://127.0.0.1:8000/history/CHE
+curl https://bigmac-api.onrender.com/history/PRT
 ```
 
-**Response:**
-```json
-{
-  "country": "Switzerland",
-  "iso_a3": "CHE",
-  "data_points": 12,
-  "history": [
-    {
-      "date": "2015-01-01",
-      "local_price": 7.2,
-      "dollar_price": 7.99,
-      "dollar_ex": 0.90085,
-      "GDP_dollar": 101510.023,
-      "price_change_pct": null,
-      "bm_gdp_ratio": 0.0000786,
-      "rolling_avg_3": 7.99
-    },
-    ...
-  ]
-}
-```
+### `GET /insight/{iso}`
 
----
+Returns the latest insight summary for a country.
 
-### 4. Get Country Insights
-```
-GET /insight/{iso}
-```
-Returns analysis including price trends, economic ratios, and predictions.
+Example:
 
-**Parameters:**
-- `iso` (path): 3-letter ISO country code
-
-**Example:**
 ```bash
-curl http://127.0.0.1:8000/insight/NOR
+curl https://bigmac-api.onrender.com/insight/NOR
 ```
 
-**Response:**
+Example response:
+
 ```json
 {
   "country": "Norway",
@@ -195,209 +176,143 @@ curl http://127.0.0.1:8000/insight/NOR
   "currency_code": "NOK",
   "date": "2024-07-01",
   "latest_price": 6.77,
-  "price_one_year_ago": 7.14,
   "price_change_pct": -5.18,
-  "bm_gdp_ratio": 0.0000625,
-  "rolling_avg_3": 6.81,
+  "bm_gdp_ratio": 0.0000624,
+  "rolling_avg_3": 6.8166666667,
   "trend": "Decreasing",
-  "interpretation": "The Big Mac price is decreasing in Norway."
+  "interpretation": "The Big Mac price is decreasing in Norway.",
+  "key_factors": [
+    "Strong year-over-year decrease"
+  ],
+  "explanation": "Latest price is 6.77 USD. Trend is decreasing."
 }
 ```
 
----
+### `GET /countries`
 
-### 5. List All Countries
-```
-GET /countries
-```
-Returns a list of all countries in the dataset.
+Lists all countries available in the dataset.
 
-**Example:**
+Example:
+
 ```bash
-curl http://127.0.0.1:8000/countries
+curl https://bigmac-api.onrender.com/countries
 ```
 
-**Response:**
-```json
-{
-  "total_countries": 42,
-  "countries": [
-    {
-      "name": "Argentina",
-      "iso_a3": "ARG"
-    },
-    ...
-  ]
-}
-```
+Note:
+- The exact `total_countries` value can change when the dataset changes.
 
----
+### `GET /search?term={text}`
 
-### 6. Search Countries
-```
-GET /search?term={text}
-```
-Search by country name or currency code.
+Searches country names and currency codes.
 
-**Example:**
+Example:
+
 ```bash
-curl "http://127.0.0.1:8000/search?term=united"
+curl "https://bigmac-api.onrender.com/search?term=port"
 ```
 
----
+### `GET /compare/{iso1}/{iso2}`
 
-### 7. Compare Countries
-```
-GET /compare/{iso1}/{iso2}
-```
-Compare latest indicators for two countries.
+Compares the latest available row for two countries.
 
-**Example:**
+Example:
+
 ```bash
-curl http://127.0.0.1:8000/compare/NOR/CHE
+curl https://bigmac-api.onrender.com/compare/PRT/ESP
 ```
 
----
+### `GET /trend/{iso}?window={n}`
 
-### 8. Trend Analysis
-```
-GET /trend/{iso}?window={n}
-```
-Get rolling slope trend values for the selected window.
+Returns rolling trend values for a country.
 
-**Example:**
+Example:
+
 ```bash
-curl http://127.0.0.1:8000/trend/NOR?window=6
+curl "https://bigmac-api.onrender.com/trend/NOR?window=3"
 ```
 
----
+### `GET /alerts/{iso}`
 
-### 9. Alerts
-```
-GET /alerts/{iso}
-```
-Detect simplicity anomaly warnings (YoY swing >10%, high volatility).
+Returns basic alert information for a country.
 
-**Example:**
+Example:
+
 ```bash
-curl http://127.0.0.1:8000/alerts/NOR
+curl https://bigmac-api.onrender.com/alerts/NOR
 ```
 
----
+### `GET /reload`
 
-### 10. Reload Data
-```
-GET /reload
-```
-Reload the CSV dataset in runtime after the file is updated (twice per year in your use case).
+Reloads the CSV into memory without restarting the app.
 
-**Example:**
+Example:
+
 ```bash
-curl http://127.0.0.1:8000/reload
+curl https://bigmac-api.onrender.com/reload
 ```
 
----
+Note:
+- This is useful operationally, but it is not a substitute for updating the CSV file itself.
 
 ## Understanding the Metrics
 
-### price_change_pct
-**Year-over-year percentage change** in Big Mac dollar price.
-- Compares the current price to the price from approximately one year ago
-- Positive = price increased, Negative = price decreased
+### `price_change_pct`
 
-### bm_gdp_ratio
-**Big Mac price as a ratio of GDP per capita** (in dollars).
-- Shows how Big Mac prices compare to a country's economic productivity
-- Lower ratio = Big Mac is cheaper relative to the economy
+Year-over-year percentage change in dollar price.
 
-### rolling_avg_3
-**3-period rolling average** of dollar price.
-- Smooths out short-term fluctuations
-- Helps identify overall price trends more clearly
+### `bm_gdp_ratio`
 
-### trend
-**Simple interpretation** of price movement:
-- **Increasing**: Price up more than 2% year-over-year
-- **Stable**: Price within ±2% year-over-year
-- **Decreasing**: Price down more than 2% year-over-year
+Big Mac price as a ratio of GDP per capita in dollars.
 
-## Dependencies
+### `rolling_avg_3`
 
-- **FastAPI**: Modern Python web framework for building APIs
-- **Uvicorn**: ASGI server to run FastAPI
-- **Pandas**: Data processing and manipulation
-- **NumPy**: Numerical computing (used by pandas)
+Three-period rolling average of dollar price.
 
-## Code Quality Notes
+### `trend`
 
-- Code is organized into separate modules for clarity:
-  - `data_loader.py`: Handles data ingestion
-  - `transform.py`: Calculates metrics
-  - `main.py`: API endpoints
-- Every function has docstrings explaining its purpose
-- Comments explain complex logic
-- Data is sorted and validated for consistency
-- Missing values are handled safely
-
-## Learning Resources
-
-This project demonstrates:
-- Creating a simple API with FastAPI
-- Data loading and preprocessing with pandas
-- Time-series calculations (rolling averages, YoY changes)
-- Error handling and status codes
-- RESTful API design
-- Project organization for beginners
+Simple interpretation of the latest movement:
+- `Increasing`: above 2%
+- `Stable`: between -2% and 2%
+- `Decreasing`: below -2%
 
 ## Troubleshooting
 
-### "Module not found" errors
-Make sure you've installed dependencies:
+### `ModuleNotFoundError`
+
+Install dependencies in your virtual environment:
+
 ```bash
 pip install -r requirements.txt
+```
+
+### `ImportError: attempted relative import with no known parent package`
+
+Run Uvicorn from the project root like this:
+
+```bash
+python -m uvicorn app.main:app --reload --port 8001
+```
+
+Do not run:
+
+```bash
+python app/main.py
 ```
 
 ### Port already in use
-Change the port when running:
-```bash
-uvicorn app.main:app --reload --port 8001
-```
 
-### CSV file not found
-Ensure `data/big mac prices 2025.csv` exists in the project directory.
-
-## Example Workflow
+Use another port:
 
 ```bash
-# 1. Install dependencies
-pip install -r requirements.txt
-
-# 2. Start the server
-uvicorn app.main:app --reload
-
-# 3. In another terminal, fetch data
-curl http://127.0.0.1:8000/insight/USA
-
-# 4. View interactive docs
-# Open browser to http://127.0.0.1:8000/docs
+python -m uvicorn app.main:app --reload --port 8001
 ```
 
-## Future Enhancements
+### Hosted URL is slow or unavailable
 
-Possible improvements (not included to keep this beginner-friendly):
-- Add a database for persistent storage
-- Add user authentication
-- Add filtering and sorting parameters
-- Add data export to JSON/CSV
-- Add statistical analysis endpoints
-- Add caching for performance
+That means the deployed service may be sleeping, restarting, or temporarily unavailable. You can still run the API locally.
 
-## License
+## Notes
 
-This is a learning project. Feel free to modify and use as needed.
-
----
-
-**Created**: 2025  
-**Purpose**: Learning FastAPI and data handling  
-**Difficulty Level**: Beginner-friendly
+- `runtime.txt` is for deployment platform Python version selection.
+- `requirements.txt` defines the Python dependencies.
+- `test_api.py` is only a simple checker; it is not a full automated test suite.
