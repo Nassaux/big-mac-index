@@ -241,15 +241,22 @@ Example:
 curl https://bigmac-api.onrender.com/alerts/NOR
 ```
 
-### `GET /reload`
+### `GET /reload` (admin only)
 
-Reloads the CSV into memory without restarting the app.
+Reloads the CSV into memory without restarting the app. Disabled unless the `RELOAD_TOKEN` environment variable is set; the request must send the same value in an `X-Admin-Token` header.
 
 Example:
 
 ```bash
-curl https://bigmac-api.onrender.com/reload
+curl -H "X-Admin-Token: $RELOAD_TOKEN" http://127.0.0.1:8001/reload
 ```
+
+## Configuration
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `ALLOWED_HOSTS` | Comma-separated hostnames accepted by the API | `*` (all) |
+| `RELOAD_TOKEN` | Enables `/reload` and protects it | unset (reload disabled) |
 
 Note:
 - This is useful operationally, but it is not a substitute for updating the CSV file itself.

@@ -3,10 +3,13 @@ Big Mac Index API - Security Hardened
 Serves Big Mac price data with comprehensive security measures.
 """
 
+import hmac
 import logging
+import os
 import threading
 import re
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from slowapi import Limiter
@@ -42,14 +45,15 @@ async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"  # Prevent MIME sniffing
     response.headers["X-Frame-Options"] = "DENY"  # Prevent clickjacking
-    response.headers["X-XSS-Protection"] = "1; mode=block"  # XSS protection
     response.headers["Strict-Transport-Security"] = "max-age=31536000"  # Force HTTPS
     return response
 
-# Restrict to trusted hosts only - Prevent Host header attacks
+# Trusted hosts - set ALLOWED_HOSTS (comma-separated) in production to block
+# Host header attacks, e.g. "bigmac-api.onrender.com". Defaults to all hosts.
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=["*"]
+    allowed_hosts=ALLOWED_HOSTS
 )
 
 # CORS - Restrict to localhost only (prevent unauthorized cross-origin requests)
@@ -68,7 +72,7 @@ app.state.limiter = limiter
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
     logger.warning(f"Rate limit exceeded from {request.client.host}")
-    raise HTTPException(status_code=429, detail="Too many requests")
+    return JSONResponse(status_code=429, content={"detail": "Too many requests"})
 
 # ============================================================================
 # DATA INITIALIZATION WITH THREAD SAFETY
@@ -407,7 +411,14 @@ async def country_alerts(request: Request, iso: str):
 @app.get("/reload")
 @limiter.limit("2/minute")
 async def reload_data(request: Request):
-    """Reload CSV data - Thread-safe with strict rate limiting."""
+    """Reload CSV data - admin only (X-Admin-Token header must match RELOAD_TOKEN)."""
+    expected = os.getenv("RELOAD_TOKEN")
+    provided = request.headers.get("X-Admin-Token", "")
+    if not expected:
+        raise HTTPException(status_code=403, detail="Reload is disabled on this deployment")
+    if not hmac.compare_digest(provided, expected):
+        logger.warning(f"Unauthorized reload attempt from {request.client.host}")
+        raise HTTPException(status_code=401, detail="Invalid admin token")
     try:
         global df
         logger.warning(f"Data reload initiated from {request.client.host}")
