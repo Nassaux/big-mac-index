@@ -22,6 +22,10 @@ def load_bigmac_data(csv_path: str) -> pd.DataFrame:
     
     # Parse date column as datetime
     df['date'] = pd.to_datetime(df['date'])
+
+    # The Economist's source file has no dollar price column: derive it
+    if 'dollar_price' not in df.columns:
+        df['dollar_price'] = df['local_price'] / df['dollar_ex']
     
     # Sort by country and date for better organization
     df = df.sort_values(['iso_a3', 'date']).reset_index(drop=True)
@@ -40,5 +44,5 @@ def get_data_path() -> str:
     # Get the directory of this file (app folder)
     app_dir = Path(__file__).parent
     # Go up one level to project root, then into data folder
-    csv_path = app_dir.parent / "data" / "big mac prices 2025.csv"
+    csv_path = app_dir.parent / "data" / "big-mac-source-data.csv"
     return str(csv_path)

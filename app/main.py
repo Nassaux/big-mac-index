@@ -19,6 +19,7 @@ import pandas as pd
 
 from .data_loader import load_bigmac_data, get_data_path
 from .transform import add_derived_metrics, get_price_trend, calculate_rolling_trend, detect_alerts
+from .valuation import BASE_CURRENCIES, add_valuation, verdict
 
 # ============================================================================
 # LOGGING - All requests and errors logged for security audit trails
@@ -35,8 +36,8 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Big Mac Index API",
-    description="Serving and analyzing Big Mac price data across countries",
-    version="1.0.0"
+    description="Big Mac prices and the Big Mac index (raw and GDP-adjusted) across countries",
+    version="1.1.0"
 )
 
 # Security Headers Middleware - Prevent XSS, Clickjacking, MIME sniffing
@@ -82,7 +83,7 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
 df_lock = threading.Lock()
 csv_path = get_data_path()
 df = load_bigmac_data(csv_path)
-df = add_derived_metrics(df)
+df = add_valuation(add_derived_metrics(df))
 
 logger.info(f"API initialized with {len(df)} data points from {csv_path}")
 
@@ -139,6 +140,8 @@ async def read_root(request: Request):
             "compare": "/compare/{iso1}/{iso2}",
             "trend": "/trend/{iso}?window=...",
             "alerts": "/alerts/{iso}",
+            "valuation": "/valuation/{iso}?base=USD",
+            "ranking": "/ranking?base=USD&adjusted=false&limit=10",
             "reload": "/reload"
         }
     }
@@ -408,6 +411,90 @@ async def country_alerts(request: Request, iso: str):
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
+def validate_base(base: str) -> str:
+    """Validate base currency for the index."""
+    base = (base or "").upper()
+    if base not in BASE_CURRENCIES:
+        raise HTTPException(status_code=400, detail=f"Base must be one of {', '.join(BASE_CURRENCIES)}")
+    return base
+
+
+def _num(value):
+    return round(float(value), 4) if pd.notna(value) else None
+
+
+@app.get("/valuation/{iso}")
+@limiter.limit("30/minute")
+async def country_valuation(request: Request, iso: str, base: str = "USD"):
+    """Big Mac index for one country: is its currency over- or undervalued against the base?"""
+    try:
+        iso = validate_iso_code(iso)
+        base = validate_base(base)
+        with df_lock:
+            country_data = df[df['iso_a3'] == iso]
+        if country_data.empty:
+            raise HTTPException(status_code=404, detail="Country not found")
+
+        latest = country_data.nlargest(1, 'date').iloc[0]
+        raw, adjusted = latest[f'{base}_raw'], latest[f'{base}_adjusted']
+        history = [
+            {"date": r['date'].strftime('%Y-%m-%d'), "raw": _num(r[f'{base}_raw']), "adjusted": _num(r[f'{base}_adjusted'])}
+            for _, r in country_data.sort_values('date').iterrows()
+        ]
+        return {
+            "country": latest['name'],
+            "iso_a3": iso,
+            "currency_code": latest['currency_code'],
+            "base": base,
+            "date": latest['date'].strftime('%Y-%m-%d'),
+            "dollar_price": _num(latest['dollar_price']),
+            "raw_index": _num(raw),
+            "gdp_adjusted_index": _num(adjusted),
+            "verdict": verdict(raw, base),
+            "verdict_gdp_adjusted": verdict(adjusted, base),
+            "history": history,
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Unexpected error computing valuation: {type(e).__name__}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@app.get("/ranking")
+@limiter.limit("20/minute")
+async def valuation_ranking(request: Request, base: str = "USD", adjusted: bool = False,
+                            limit: int = 10, order: str = "under"):
+    """Most undervalued (order=under) or overvalued (order=over) currencies at the latest release."""
+    try:
+        base = validate_base(base)
+        if limit < 1 or limit > 100:
+            raise HTTPException(status_code=400, detail="Limit must be between 1 and 100")
+        if order not in ("under", "over"):
+            raise HTTPException(status_code=400, detail="Order must be 'under' or 'over'")
+        col = f"{base}_{'adjusted' if adjusted else 'raw'}"
+        with df_lock:
+            latest_date = df['date'].max()
+            snap = df[(df['date'] == latest_date) & df[col].notna()]
+        snap = snap.sort_values(col, ascending=(order == "under")).head(limit)
+        return {
+            "date": latest_date.strftime('%Y-%m-%d'),
+            "base": base,
+            "index": "gdp_adjusted" if adjusted else "raw",
+            "order": order,
+            "results": [
+                {"rank": i + 1, "country": r['name'], "iso_a3": r['iso_a3'], "dollar_price": _num(r['dollar_price']),
+                 "index": _num(r[col]), "verdict": verdict(r[col], base)}
+                for i, (_, r) in enumerate(snap.iterrows())
+            ],
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Unexpected error computing ranking: {type(e).__name__}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
 @app.get("/reload")
 @limiter.limit("2/minute")
 async def reload_data(request: Request):
@@ -426,7 +513,7 @@ async def reload_data(request: Request):
         with df_lock:
             csv_path_reload = get_data_path()
             df = load_bigmac_data(csv_path_reload)
-            df = add_derived_metrics(df)
+            df = add_valuation(add_derived_metrics(df))
         
         logger.info(f"Data successfully reloaded: {len(df)} rows")
         return {'status': 'reloaded', 'rows': len(df)}
