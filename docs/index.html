@@ -9,64 +9,82 @@
 <style>
   :root { --ink:#1d1d1b; --ink2:#5f5e5a; --line:#e6e2d8; --bg:#fbf8f1; --card:#fff; --mustard:#e8a317; --under:#2b6cb0; --over:#c53030; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.5; }
-  .wrap { max-width:1120px; margin:0 auto; padding:28px 20px 48px; }
-  header { border-bottom:4px solid var(--mustard); padding-bottom:16px; margin-bottom:20px; }
-  .kicker { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); margin:0 0 4px; }
-  h1 { font-size:34px; line-height:1.15; margin:0 0 8px; }
-  .lede { font-size:17px; color:var(--ink2); max-width:760px; margin:0; }
-  .controls { display:flex; flex-wrap:wrap; gap:14px 22px; align-items:flex-end; background:var(--card); border:1px solid var(--line); padding:14px 16px; margin-bottom:16px; }
-  .controls label { display:block; font-size:12px; color:var(--ink2); margin-bottom:4px; text-transform:uppercase; letter-spacing:.05em; }
-  select { font:15px inherit; font-family:inherit; padding:6px 8px; border:1px solid #cfcabd; background:#fff; color:var(--ink); min-width:150px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; line-height:1.45; }
+  .wrap { max-width:1440px; margin:0 auto; padding:0 18px 40px; }
+  /* First screen: everything interactive fits in the viewport; explanations sit below */
+  .screen { height:100vh; min-height:640px; display:flex; flex-direction:column; gap:10px; padding-top:12px; }
+  header { border-bottom:3px solid var(--mustard); padding-bottom:8px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 18px; }
+  .kicker { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink2); margin:0; }
+  h1 { font-size:24px; line-height:1.15; margin:0; }
+  .lede { font-size:14px; color:var(--ink2); margin:0; flex-basis:100%; }
+  .lede a { color:var(--ink2); }
+  .controls { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:flex-end; background:var(--card); border:1px solid var(--line); padding:8px 12px; }
+  .controls label { display:block; font-size:11px; color:var(--ink2); margin-bottom:3px; text-transform:uppercase; letter-spacing:.05em; }
+  select { font-size:14px; font-family:inherit; padding:5px 7px; border:1px solid #cfcabd; background:#fff; color:var(--ink); min-width:140px; }
   .seg { display:inline-flex; border:1px solid #cfcabd; }
-  .seg button { border:0; background:#fff; padding:7px 12px; font:14px inherit; font-family:inherit; cursor:pointer; color:var(--ink); }
+  .seg button { border:0; background:#fff; padding:6px 11px; font-size:13px; font-family:inherit; cursor:pointer; color:var(--ink); }
   .seg button.on { background:var(--ink); color:#fff; }
-  .grid { display:grid; grid-template-columns:1.55fr 1fr; gap:16px; }
-  .card { background:var(--card); border:1px solid var(--line); padding:14px 16px; }
-  .card h2 { font-size:16px; margin:0 0 2px; }
-  .card .sub { font-size:13px; color:var(--ink2); margin:0 0 6px; }
-  #map { height:420px; }
-  #bars { height:auto; }
-  #hist { height:240px; }
-  .you { font-size:15px; }
-  .you .big { font-size:40px; font-weight:700; line-height:1.1; margin:6px 0 2px; }
+  .hint { font-size:12px; color:var(--ink2); margin-left:auto; align-self:center; }
+  .grid { flex:1; min-height:0; display:grid; grid-template-columns:1.6fr 1fr; grid-template-rows:1.15fr 1fr; gap:10px; }
+  .card { background:var(--card); border:1px solid var(--line); padding:10px 12px; display:flex; flex-direction:column; min-height:0; min-width:0; }
+  .card h2 { font-size:14px; margin:0 0 1px; }
+  .card .sub { font-size:12px; color:var(--ink2); margin:0 0 4px; }
+  .plot { flex:1; min-height:0; }
+  .mapcard { grid-column:1; grid-row:1; }
+  .pair { grid-column:1; grid-row:2; display:grid; grid-template-columns:1fr 1fr; gap:10px; min-height:0; }
+  .side { grid-column:2; grid-row:1 / span 2; display:flex; flex-direction:column; gap:10px; min-height:0; }
+  .barsbox { flex:1; min-height:0; overflow-y:auto; }
+  .you { font-size:13.5px; flex:none; }
+  .you h2 { font-size:16px; }
+  .you .big { font-size:32px; font-weight:700; line-height:1.1; margin:4px 0 0; }
   .you .big.under { color:var(--under); } .you .big.over { color:var(--over); }
-  .you p { margin:6px 0; }
-  .stack { display:grid; gap:16px; align-content:start; }
-  .method { font-size:14px; color:var(--ink2); margin-top:22px; display:grid; grid-template-columns:1fr 1fr; gap:16px 28px; }
+  .you p { margin:4px 0; }
+  .method { font-size:14px; color:var(--ink2); margin-top:28px; display:grid; grid-template-columns:1fr 1fr; gap:16px 28px; }
   .method h3 { font-size:14px; color:var(--ink); margin:0 0 4px; }
   footer { margin-top:24px; padding-top:12px; border-top:1px solid var(--line); font-size:13px; color:var(--ink2); }
   a { color:var(--ink); }
-  @media (max-width:860px) { .grid, .method { grid-template-columns:1fr; } h1 { font-size:28px; } }
+  @media (max-width:900px), (max-height:600px) {
+    .screen { height:auto; min-height:0; }
+    .grid { display:flex; flex-direction:column; }
+    .pair { grid-template-columns:1fr; }
+    .mapcard .plot { height:340px; flex:none; } .pair .plot { height:240px; flex:none; }
+    .barsbox { max-height:520px; flex:none; }
+    .method { grid-template-columns:1fr; } .hint { display:none; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
+ <div class="screen">
   <header>
     <p class="kicker">The Big Mac index 🍔</p>
     <h1>How much should your Big Mac cost?</h1>
-    <p class="lede">If exchange rates were "fair", a Big Mac would cost the same everywhere. It doesn't, and the gap says whether a currency looks cheap or expensive. Pick a country to see what the burger says about its currency.</p>
+    <p class="lede">If exchange rates were "fair", a Big Mac would cost the same everywhere. It doesn't, and the gap says whether a currency looks cheap or expensive. <a href="#method">How it works ↓</a></p>
   </header>
 
   <div class="controls">
     <div><label for="country">Your country</label><select id="country"></select></div>
-    <div><label>Compare against</label><div class="seg" id="base"><button data-v="USD" class="on">US dollar</button><button data-v="EUR">Euro</button></div></div>
+    <div><label>Currency</label><div class="seg" id="base"><button data-v="USD" class="on">US dollar</button><button data-v="EUR">Euro</button></div></div>
     <div><label>Index</label><div class="seg" id="kind"><button data-v="raw" class="on">Raw</button><button data-v="adjusted">GDP-adjusted</button></div></div>
     <div><label for="date">Release</label><select id="date"></select></div>
+    <div><label for="compare">Compare price with</label><select id="compare"></select></div>
+    <span class="hint">Tip: click a country on the map or in the ranking</span>
   </div>
 
   <div class="grid">
-    <div class="stack">
-      <div class="card"><h2 id="mapTitle"></h2><p class="sub">Blue: currency looks undervalued (cheap Big Mac). Red: overvalued.</p><div id="map"></div></div>
-      <div class="card"><h2 id="histTitle"></h2><p class="sub">Positive: overvalued; negative: undervalued.</p><div id="hist"></div></div>
+    <div class="card mapcard"><h2 id="mapTitle"></h2><p class="sub">Blue: currency looks undervalued (cheap Big Mac). Red: overvalued.</p><div id="map" class="plot"></div></div>
+    <div class="pair">
+      <div class="card"><h2 id="priceTitle"></h2><p class="sub" id="priceSub"></p><div id="price" class="plot"></div></div>
+      <div class="card"><h2 id="histTitle"></h2><p class="sub">Positive: overvalued; negative: undervalued.</p><div id="hist" class="plot"></div></div>
     </div>
-    <div class="stack">
+    <div class="side">
       <div class="card you" id="you"></div>
-      <div class="card"><h2>Every country, ranked</h2><p class="sub" id="barsSub"></p><div id="bars"></div></div>
+      <div class="card" style="flex:1"><h2>Every country, ranked</h2><p class="sub" id="barsSub"></p><div class="barsbox"><div id="bars"></div></div></div>
     </div>
   </div>
+ </div>
 
-  <div class="method">
+<div class="method" id="method">
     <div><h3>Raw index</h3>Converts each country's Big Mac price into the base currency at the market exchange rate and compares it with the price in the base country. A Big Mac costing 20% less than in the US suggests the currency is 20% undervalued against the dollar.</div>
     <div><h3>GDP-adjusted index</h3>Burgers are cheaper in poorer countries partly because labour costs less. This version compares each price with the price you'd expect for that country's income, using the same regression as The Economist.</div>
     <div><h3>Take it lightly</h3>One burger is not a cost-of-living survey: taxes, rents, competition and local tastes all move the price. The index is a fun lens on purchasing power, not a trading signal.</div>
@@ -81,7 +99,7 @@ const rows = D.date.map((_, i) => ({ date:D.date[i], iso:D.iso_a3[i], name:D.nam
   USD_raw:D.USD_raw[i], EUR_raw:D.EUR_raw[i], USD_adjusted:D.USD_adjusted[i], EUR_adjusted:D.EUR_adjusted[i] }));
 const dates = [...new Set(rows.map(r => r.date))].sort().reverse();
 const names = {}; rows.forEach(r => names[r.iso] = r.name);
-const state = { country:"ESP", base:"USD", kind:"raw", date:dates[0] };
+const state = { country:"ESP", base:"USD", kind:"raw", date:dates[0], compare:"BASE" };
 const FONT = { family:'-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif', size:12, color:"#5f5e5a" };
 const SCALE = [[0,"#1e4e8c"],[0.25,"#6f9fd8"],[0.5,"#f4f1ea"],[0.75,"#e58b7f"],[1,"#a32020"]];
 const CFG = { displayModeBar:false, responsive:true };
@@ -96,12 +114,21 @@ Object.entries(names).sort((a, b) => a[1].localeCompare(b[1])).forEach(([iso, n]
 csel.value = state.country;
 const dsel = document.getElementById("date");
 dates.forEach(d => dsel.add(new Option(fmtDate(d), d)));
-csel.onchange = () => { state.country = csel.value; render(); };
+const cmp = document.getElementById("compare");
+cmp.add(new Option("Base (US / euro area)", "BASE")); cmp.add(new Option("Nothing", ""));
+Object.entries(names).sort((a, b) => a[1].localeCompare(b[1])).forEach(([iso, n]) => cmp.add(new Option(n, iso)));
+cmp.onchange = () => { state.compare = cmp.value; render(); };
+const pick = iso => { if (!names[iso]) return; state.country = iso; csel.value = iso; render(); };
+csel.onchange = () => pick(csel.value);
 dsel.onchange = () => { state.date = dsel.value; render(); };
 document.querySelectorAll(".seg").forEach(seg => seg.querySelectorAll("button").forEach(b => b.onclick = () => {
   seg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
   state[seg.id] = b.dataset.v; render();
 }));
+
+// Big Mac price in USD or EUR for one row (EUR via the euro area's exchange rate at that release)
+const euz = {}; rows.forEach(r => { if (r.iso === "EUZ") euz[r.date] = r.local / r.usd; });
+const priceIn = (r, cur) => cur === "USD" ? r.usd : (euz[r.date] ? r.usd * euz[r.date] : null);
 
 function render() {
   const col = `${state.base}_${state.kind}`;
@@ -126,6 +153,7 @@ function render() {
     hovertemplate:"%{y}: %{x:+.0f}%<extra></extra>" }],
     { margin:{ l:120, r:10, t:6, b:30 }, font:FONT, paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)", bargap:0.25,
       xaxis:{ ticksuffix:"%", zeroline:true, zerolinecolor:"#5f5e5a", gridcolor:"#eee9de" }, yaxis:{ automargin:true, tickfont:{ size:10.5 }, dtick:1 }, height: sorted.length * 15 + 40 }, CFG);
+  bindClicks();
 
   // Your country
   const you = rows.find(r => r.iso === state.country && r.date === state.date);
@@ -158,6 +186,28 @@ function render() {
     }
   }
 
+  // Price over time, in the chosen currency
+  const sym = state.base === "USD" ? "$" : "€";
+  const series = iso => rows.filter(r => r.iso === iso).sort((a, b) => a.date < b.date ? -1 : 1)
+    .map(r => ({ d:r.date, p:priceIn(r, state.base) })).filter(o => o.p != null);
+  const cIso = state.compare === "BASE" ? baseIso[state.base] : state.compare;
+  const traces = [];
+  if (cIso && cIso !== state.country) {
+    const c = series(cIso);
+    traces.push({ type:"scatter", mode:"lines", name:names[cIso], x:c.map(o => o.d), y:c.map(o => o.p), line:{ color:"#9a968c", width:1.6, dash:"dot" },
+      hovertemplate:`${names[cIso]}<br>%{x|%b %Y}: ${sym}%{y:.2f}<extra></extra>` });
+  }
+  const mine = series(state.country);
+  traces.push({ type:"scatter", mode:"lines+markers", name:names[state.country], x:mine.map(o => o.d), y:mine.map(o => o.p), line:{ color:"#e8a317", width:2.4 }, marker:{ size:4, color:"#e8a317" },
+    hovertemplate:`${names[state.country]}<br>%{x|%b %Y}: ${sym}%{y:.2f}<extra></extra>` });
+  const sel = mine.find(o => o.d === state.date);
+  if (sel) traces.push({ type:"scatter", mode:"markers", x:[sel.d], y:[sel.p], marker:{ color:"#e8a317", size:10, line:{ color:"#1d1d1b", width:1 } }, hoverinfo:"skip", showlegend:false });
+  document.getElementById("priceTitle").textContent = `Big Mac price in ${names[state.country]}, in ${state.base === "USD" ? "US dollars" : "euros"}`;
+  document.getElementById("priceSub").textContent = `At each release's exchange rate${cIso && cIso !== state.country ? ` · dotted: ${names[cIso]}` : ""}.`;
+  Plotly.react("price", traces,
+    { margin:{ l:40, r:10, t:6, b:28 }, font:FONT, showlegend:false, paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)",
+      yaxis:{ tickprefix:sym, rangemode:"tozero", gridcolor:"#eee9de" }, xaxis:{ gridcolor:"#eee9de" } }, CFG);
+
   // History for the country
   const h = rows.filter(r => r.iso === state.country && r[col] != null).sort((a, b) => a.date < b.date ? -1 : 1);
   document.getElementById("histTitle").textContent = `${names[state.country]} over time (${state.kind === "raw" ? "raw" : "GDP-adjusted"} vs ${state.base})`;
@@ -166,6 +216,13 @@ function render() {
     { type:"scatter", mode:"markers", x:[state.date], y:[(h.find(r => r.date === state.date) || {})[col] * 100], marker:{ color:"#e8a317", size:10, line:{ color:"#1d1d1b", width:1 } }, hoverinfo:"skip" }],
     { margin:{ l:46, r:10, t:6, b:30 }, font:FONT, showlegend:false, paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)",
       yaxis:{ ticksuffix:"%", zeroline:true, zerolinecolor:"#5f5e5a", gridcolor:"#eee9de" }, xaxis:{ gridcolor:"#eee9de" } }, CFG);
+}
+let bound = false;
+function bindClicks() {
+  if (bound) return; bound = true;
+  document.getElementById("map").on("plotly_click", e => pick(e.points[0].location));
+  const byName = {}; Object.entries(names).forEach(([iso, n]) => byName[n] = iso);
+  document.getElementById("bars").on("plotly_click", e => pick(byName[e.points[0].y]));
 }
 render();
 </script>
