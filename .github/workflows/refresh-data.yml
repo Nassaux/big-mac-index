@@ -1,0 +1,55 @@
+# Checks The Economist's Big Mac data on the 5th of every month.
+# They publish twice a year (usually January and July); when a new release is out,
+# this rebuilds the data, the live page and the chart, runs the tests, and opens a
+# pull request to review. Months with nothing new end without changes.
+#
+# Needs: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+
+name: Refresh Big Mac data
+
+on:
+  schedule:
+    - cron: "17 6 5 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pandas numpy fastapi slowapi -r requirements-dev.txt
+
+      - name: Download the latest release and rebuild
+        run: |
+          python scripts/update_data.py
+          python scripts/make_chart.py
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Latest release date
+        id: release
+        run: echo "date=$(python -c "import pandas as pd; print(pd.read_csv('data/big-mac-index.csv').date.max())")" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request if anything changed
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: data-refresh
+          delete-branch: true
+          commit-message: "Refresh Big Mac data (release ${{ steps.release.outputs.date }})"
+          title: "New Big Mac data: release ${{ steps.release.outputs.date }}"
+          body: |
+            Automatic refresh from The Economist's big-mac-data.
+
+            Rebuilt: source data, computed index, Tableau export, live page and README chart. Tests passed.
+            Before merging, check the README takeaways: they describe a specific release.

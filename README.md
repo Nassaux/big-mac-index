@@ -6,11 +6,11 @@ This project serves that index in three ways, all from the same data:
 
 | | What it is | Link |
 |---|---|---|
-| 🌍 **Live page** | Interactive map and ranking: pick your country, compare against the dollar or the euro | [nassaux.github.io/bigmac-api](https://nassaux.github.io/bigmac-api/) |
+| 🌍 **Live page** | Interactive map and ranking: pick your country, compare against the dollar or the euro | [nassaux.github.io/big-mac-index](https://nassaux.github.io/big-mac-index/) |
 | ⚙️ **API** | FastAPI service: prices, history, trends, and the index itself | [bigmac-api.onrender.com/docs](https://bigmac-api.onrender.com/docs) |
 | 📊 **Tableau dashboard** | Prices by country in USD and local currency | [Tableau Public](https://public.tableau.com/app/profile/antoine.nassaux/viz/TheBigMacIndex2025/Dashboard12) |
 
-![Big Mac index vs the US dollar, July 2026](images/big-mac-index-2026-07.png)
+![Big Mac index vs the US dollar, latest release](images/big-mac-index-latest.png)
 
 ## What the burger says (July 2026)
 
@@ -68,10 +68,13 @@ Security: input validation, rate limiting, security headers, trusted hosts, and 
 
 ## Keeping it fresh
 
-The Economist publishes new prices twice a year (January and July). One command updates everything:
+The Economist publishes new prices twice a year (January and July). **The refresh is automatic:** a scheduled GitHub Actions job ([`refresh-data.yml`](.github/workflows/refresh-data.yml)) checks for a new release every month. When there is one, it rebuilds everything, runs the tests and opens a pull request for review.
+
+To refresh by hand:
 
 ```bash
-python scripts/update_data.py
+python scripts/update_data.py   # download, recompute, rebuild the page
+python scripts/make_chart.py    # redraw the README chart
 ```
 
 It downloads their latest source data, recomputes the index, and rebuilds:
@@ -80,6 +83,7 @@ It downloads their latest source data, recomputes the index, and rebuilds:
 - `data/big-mac-index.csv`: raw and GDP-adjusted index for five base currencies
 - `data/tableau/big-mac-tableau.csv`: one tidy file for the Tableau dashboard
 - `docs/index.html`: the live page
+- `images/big-mac-index-latest.png`: the chart at the top of this README
 
 ## Run it locally
 
@@ -103,7 +107,9 @@ python test_api.py ESP --base-url http://127.0.0.1:8001   # quick manual check
 │   └── valuation.py       # the Big Mac index (raw and GDP-adjusted)
 ├── scripts/
 │   ├── update_data.py     # download, recompute, export
-│   └── build_site.py      # builds the live page
+│   ├── build_site.py      # builds the live page
+│   └── make_chart.py      # README chart
+├── .github/workflows/     # monthly check for new data, opens a pull request
 ├── data/                  # source data, computed index, Tableau export
 ├── docs/                  # live page (GitHub Pages)
 ├── tests/                 # API tests and a check against The Economist's figures
@@ -120,4 +126,4 @@ The first version of this project was a Tableau dashboard of January 2025 prices
 
 Data: [The Economist, big-mac-data](https://github.com/TheEconomist/big-mac-data) (MIT licence). This project is not affiliated with The Economist or McDonald's.
 
-**Tools:** Python (pandas, NumPy), FastAPI, Render, Plotly.js, GitHub Pages, Tableau
+**Tools:** Python (pandas, NumPy), FastAPI, Render, Plotly.js, GitHub Pages, GitHub Actions, Tableau
